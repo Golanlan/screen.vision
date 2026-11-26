@@ -20,11 +20,13 @@ export const PROVIDER_URLS: Record<Provider, string> = {
 export interface ApiSettings {
   provider: Provider | null;
   model: string;
+  changeDetectionSensitivity: number; // 0-100, percentage of pixels that must change
 }
 
 const DEFAULT_SETTINGS: ApiSettings = {
   provider: null,
   model: "",
+  changeDetectionSensitivity: 0.8, // Default: 0.8% of pixels must change
 };
 
 export interface SettingsContextType {

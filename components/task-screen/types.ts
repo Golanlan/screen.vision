@@ -29,6 +29,9 @@ export interface TaskScreenProps {
   onTaskRefreshed?: (taskText: string, stepNumber: number) => void;
   onAllTasksCompleted?: () => void;
   autoCompleteTriggered?: number;
+  isChangeDetectionPaused?: boolean;
+  onPauseChangeDetection?: () => void;
+  onResumeChangeDetection?: () => void;
 }
 
 export interface TaskCardBaseProps {
@@ -47,6 +50,9 @@ export interface TaskCardBaseProps {
   isAnalyzingScreen?: boolean;
   footer?: ReactNode;
   decreasePaddingButton?: boolean;
+  isChangeDetectionPaused?: boolean;
+  onPauseChangeDetection?: () => void;
+  onResumeChangeDetection?: () => void;
 }
 
 export const TASK_CARD_BASE_CLASS =

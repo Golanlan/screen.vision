@@ -433,13 +433,27 @@ export const useScreenShare = create<ScreenShareState>((set, get) => {
         clearTimeout(changeDetectionTimer);
         changeDetectionTimer = null;
       }
+      if (temporaryPauseTimer) {
+        clearTimeout(temporaryPauseTimer);
+        temporaryPauseTimer = null;
+      }
       previousImageData = null;
 
       set({ changeDetectionEnabled: false, isChangeDetectionPaused: false });
 
-      // Clean up video element if it exists
-      const videos = document.querySelectorAll('video[style*="display: none"]');
-      videos.forEach((v) => v.remove());
+      // Better cleanup: stop all tracks and remove all video elements
+      const videos = document.querySelectorAll('video');
+      videos.forEach((v) => {
+        if (v.srcObject) {
+          const mediaStream = v.srcObject as MediaStream;
+          mediaStream.getTracks().forEach((track) => track.stop());
+          v.srcObject = null;
+        }
+        // Only remove if it's not the main screen share video
+        if (v.style.display === 'none' || !document.body.contains(v)) {
+          v.remove();
+        }
+      });
     },
 
     pauseChangeDetection: () => {

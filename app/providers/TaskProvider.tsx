@@ -24,6 +24,15 @@ import { getSystemInfo } from "@/lib/utils";
 import { TaskHistoryItem, FollowUpItem } from "@/components/task-screen/types";
 
 const MAX_STEPS = 150;
+const TEMPLATES_STORAGE_KEY = "screen-vision-templates";
+
+interface Template {
+  id: string;
+  name: string;
+  goal: string;
+  steps: string[];
+  createdAt: number;
+}
 
 export interface TaskContextType {
   tasks: TaskHistoryItem[];
@@ -48,8 +57,26 @@ export interface TaskContextType {
 
   autoCompleteTriggered: number;
 
+  isChangeDetectionPaused: boolean;
+  pauseChangeDetection: () => void;
+  resumeChangeDetection: () => void;
+
+  screenshotHistory: Array<{
+    timestamp: number;
+    imageDataUrl: string;
+    stepNumber: number;
+  }>;
+  downloadScreenshot: (index: number) => void;
+
+  templates: Template[];
+  saveAsTemplate: (name?: string) => void;
+  loadTemplate: (templateId: string) => void;
+  deleteTemplate: (templateId: string) => void;
+
   reset: () => void;
 }
+
+export type { Template };
 
 const TaskContext = createContext<TaskContextType | undefined>(undefined);
 
@@ -62,9 +89,12 @@ export function TaskProvider({ children }: { children: ReactNode }) {
     captureImageFromStream,
     startChangeDetection,
     stopChangeDetection,
+    pauseChangeDetection,
+    resumeChangeDetection,
     pauseChangeDetectionTemporarily,
     setIsAnalyzingScreenChange,
     isAnalyzingScreenChange,
+    isChangeDetectionPaused,
   } = useScreenShare();
 
   const {
@@ -83,11 +113,30 @@ export function TaskProvider({ children }: { children: ReactNode }) {
   const [isLoadingFollowUp, setIsLoadingFollowUp] = useState(false);
   const [isLoadingPreviewImage, setIsLoadingPreviewImage] = useState(false);
   const [autoCompleteTriggered, setAutoCompleteTriggered] = useState(0);
+  const [screenshotHistory, setScreenshotHistory] = useState<Array<{
+    timestamp: number;
+    imageDataUrl: string;
+    stepNumber: number;
+  }>>([]);
+  const [templates, setTemplates] = useState<Template[]>([]);
 
   const lastScreenshotRef = useRef<string>("");
   const pendingFollowUpRef = useRef<string>("");
 
   const isTriggeringRef = useRef(false);
+  const generationVersionRef = useRef(0); // Track version to cancel stale operations
+
+  // Load templates from localStorage on mount
+  useEffect(() => {
+    const stored = localStorage.getItem(TEMPLATES_STORAGE_KEY);
+    if (stored) {
+      try {
+        setTemplates(JSON.parse(stored));
+      } catch {
+        setTemplates([]);
+      }
+    }
+  }, []);
   const changeDetectionStartedRef = useRef(false);
   const isCheckingStepRef = useRef(false);
   const pendingCheckImageRef = useRef<string | null>(null);
@@ -117,6 +166,9 @@ export function TaskProvider({ children }: { children: ReactNode }) {
 
     isTriggeringRef.current = true;
     setIsLoading(true);
+
+    // Increment version to invalidate any stale operations
+    const currentVersion = ++generationVersionRef.current;
 
     try {
       const captured = await captureImageFromStream({
@@ -156,7 +208,26 @@ export function TaskProvider({ children }: { children: ReactNode }) {
         followUpContext
       );
 
+      // Check if this operation is still valid
+      if (currentVersion !== generationVersionRef.current) {
+        console.log("Stale generation detected, skipping update");
+        return;
+      }
+
       lastScreenshotRef.current = imageDataUrl;
+
+      // Save to screenshot history (keep last 5)
+      setScreenshotHistory((prev) => {
+        const newHistory = [
+          ...prev,
+          {
+            timestamp: Date.now(),
+            imageDataUrl,
+            stepNumber: tasksRef.current.length + 1,
+          },
+        ].slice(-5); // Keep only last 5
+        return newHistory;
+      });
 
       setTotalTaskGeneration((prev) => prev + 1);
 
@@ -193,6 +264,14 @@ export function TaskProvider({ children }: { children: ReactNode }) {
           nonScaledImage,
           settings
         );
+
+        // Check if this operation is still valid
+        if (currentVersion !== generationVersionRef.current) {
+          console.log("Stale coordinate generation detected, skipping update");
+          setIsLoadingPreviewImage(false);
+          return;
+        }
+
         const coordinatePattern = /^-?\d+,\s*-?\d+$/;
 
         if (coordinates && coordinatePattern.test(coordinates.trim())) {
@@ -201,6 +280,13 @@ export function TaskProvider({ children }: { children: ReactNode }) {
             nonScaledImage,
             parsedCoordinates
           );
+
+          // Check again after async operation
+          if (currentVersion !== generationVersionRef.current) {
+            console.log("Stale preview image generation detected, skipping update");
+            setIsLoadingPreviewImage(false);
+            return;
+          }
 
           if (generatedPreviewImage) {
             const lastIndex = tasksRef.current.length - 1;
@@ -224,7 +310,9 @@ export function TaskProvider({ children }: { children: ReactNode }) {
         textLower !== "done."
       ) {
         changeDetectionStartedRef.current = true;
-        startChangeDetection(handleScreenChange);
+        startChangeDetection(handleScreenChange, {
+          threshold: settings.changeDetectionSensitivity,
+        });
       }
     } catch (e) {
       console.error(e);
@@ -325,6 +413,9 @@ export function TaskProvider({ children }: { children: ReactNode }) {
       trackTaskCompleted(currentTask.text, tasksRef.current.length);
     }
     cancelPendingChecks();
+    // Cancel any in-flight operations
+    generationVersionRef.current++;
+    isTriggeringRef.current = false;
     triggerGenerateTaskDescription();
   };
 
@@ -335,6 +426,9 @@ export function TaskProvider({ children }: { children: ReactNode }) {
       setTasks(tasksRef.current);
       setTotalTaskCount((prev) => Math.max(0, prev - 1));
     }
+    // Cancel any in-flight operations
+    generationVersionRef.current++;
+    isTriggeringRef.current = false;
     triggerGenerateTaskDescription();
   };
 
@@ -348,6 +442,10 @@ export function TaskProvider({ children }: { children: ReactNode }) {
     if (hasExceededMaxSteps) return;
     if (taskIndex < 0 || taskIndex >= tasksRef.current.length) return;
 
+    // Cancel any in-flight operations
+    generationVersionRef.current++;
+    checkVersionRef.current++;
+    
     isTriggeringRef.current = false;
     isCheckingStepRef.current = false;
     pendingCheckImageRef.current = null;
@@ -446,7 +544,60 @@ export function TaskProvider({ children }: { children: ReactNode }) {
     setIsLoadingFollowUp(false);
   };
 
+  const downloadScreenshot = (index: number) => {
+    if (index < 0 || index >= screenshotHistory.length) return;
+    const screenshot = screenshotHistory[index];
+    const link = document.createElement("a");
+    link.href = screenshot.imageDataUrl;
+    link.download = `screenshot-step-${screenshot.stepNumber}-${new Date(screenshot.timestamp).toISOString()}.jpg`;
+    link.click();
+  };
+
+  const saveAsTemplate = (name?: string) => {
+    if (tasksRef.current.length === 0 || !goal) return;
+
+    const template: Template = {
+      id: Date.now().toString(),
+      name: name || goal,
+      goal,
+      steps: tasksRef.current.map((t) => t.text),
+      createdAt: Date.now(),
+    };
+
+    const newTemplates = [...templates, template];
+    setTemplates(newTemplates);
+    localStorage.setItem(TEMPLATES_STORAGE_KEY, JSON.stringify(newTemplates));
+  };
+
+  const loadTemplate = (templateId: string) => {
+    const template = templates.find((t) => t.id === templateId);
+    if (!template) return;
+
+    // Reset current session
+    reset();
+
+    // Set goal and tasks from template
+    setGoal(template.goal);
+    const templateTasks: TaskHistoryItem[] = template.steps.map((step) => ({
+      text: step,
+    }));
+    tasksRef.current = templateTasks;
+    setTasks(templateTasks);
+    setTotalTaskCount(templateTasks.length);
+  };
+
+  const deleteTemplate = (templateId: string) => {
+    const newTemplates = templates.filter((t) => t.id !== templateId);
+    setTemplates(newTemplates);
+    localStorage.setItem(TEMPLATES_STORAGE_KEY, JSON.stringify(newTemplates));
+  };
+
   const reset = () => {
+    // Cancel all in-flight operations
+    generationVersionRef.current++;
+    checkVersionRef.current++;
+    cancelPendingChecksRef.current = true;
+    
     stopChangeDetection();
     changeDetectionStartedRef.current = false;
     isCheckingStepRef.current = false;
@@ -462,6 +613,7 @@ export function TaskProvider({ children }: { children: ReactNode }) {
     lastScreenshotRef.current = "";
     pendingFollowUpRef.current = "";
     setGoal("");
+    setScreenshotHistory([]);
   };
 
   const taskContext: TaskContextType = {
@@ -482,6 +634,18 @@ export function TaskProvider({ children }: { children: ReactNode }) {
     isLoadingPreviewImage,
 
     autoCompleteTriggered,
+
+    isChangeDetectionPaused,
+    pauseChangeDetection,
+    resumeChangeDetection,
+
+    screenshotHistory,
+    downloadScreenshot,
+
+    templates,
+    saveAsTemplate,
+    loadTemplate,
+    deleteTemplate,
 
     reset,
   };

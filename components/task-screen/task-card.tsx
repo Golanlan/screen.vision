@@ -154,6 +154,9 @@ interface TaskCardProps {
   isPip?: boolean;
   isCompleting?: boolean;
   shouldAnimateIn?: boolean;
+  isChangeDetectionPaused?: boolean;
+  onPauseChangeDetection?: () => void;
+  onResumeChangeDetection?: () => void;
 }
 
 export const TaskCard = ({
@@ -174,6 +177,9 @@ export const TaskCard = ({
   isPip = false,
   isCompleting = false,
   shouldAnimateIn = false,
+  isChangeDetectionPaused = false,
+  onPauseChangeDetection,
+  onResumeChangeDetection,
 }: TaskCardProps) => {
   const [isCollapsing, setIsCollapsing] = useState(false);
   const [completionPhase, setCompletionPhase] = useState<1 | 2>(1);
@@ -358,6 +364,9 @@ export const TaskCard = ({
           disabled: isLoading,
         }}
         isAnalyzingScreen={isAnalyzingScreen}
+        isChangeDetectionPaused={isChangeDetectionPaused}
+        onPauseChangeDetection={onPauseChangeDetection}
+        onResumeChangeDetection={onResumeChangeDetection}
         footer={<FollowUpsList followUps={task.followUps} />}
       >
         <div className="flex items-center gap-3">
@@ -382,6 +391,9 @@ export const TaskCard = ({
           disabled: isLoading,
         }}
         isAnalyzingScreen={isAnalyzingScreen}
+        isChangeDetectionPaused={isChangeDetectionPaused}
+        onPauseChangeDetection={onPauseChangeDetection}
+        onResumeChangeDetection={onResumeChangeDetection}
         footer={<FollowUpsList followUps={task.followUps} />}
       >
         <div className="flex items-center gap-3">
@@ -410,6 +422,9 @@ export const TaskCard = ({
           disabled: isLoading,
         }}
         isAnalyzingScreen={isAnalyzingScreen}
+        isChangeDetectionPaused={isChangeDetectionPaused}
+        onPauseChangeDetection={onPauseChangeDetection}
+        onResumeChangeDetection={onResumeChangeDetection}
         footer={<FollowUpsList followUps={task.followUps} />}
       >
         <div className={isPip ? "" : "flex flex-col gap-1"}>
@@ -441,6 +456,9 @@ export const TaskCard = ({
         disabled: isLoading,
       }}
       isAnalyzingScreen={isAnalyzingScreen}
+      isChangeDetectionPaused={isChangeDetectionPaused}
+      onPauseChangeDetection={onPauseChangeDetection}
+      onResumeChangeDetection={onResumeChangeDetection}
       footer={<FollowUpsList followUps={task.followUps} />}
       decreasePaddingButton={!task.previewImage}
     >
@@ -497,18 +515,20 @@ const TaskContent = ({
 interface LoadingTaskCardProps {
   isPip?: boolean;
   skipAnimation?: boolean;
+  loadingMessage?: string;
 }
 
 export const LoadingTaskCard = ({
   isPip = false,
   skipAnimation = false,
+  loadingMessage,
 }: LoadingTaskCardProps) => (
   <div
     className={`${TASK_CARD_BASE_CLASS} ${
       skipAnimation ? "" : "animate-fade-in-up"
     } ${isPip ? "p-3" : ""}`}
   >
-    <SkeletonContent compact={isPip} />
+    <SkeletonContent compact={isPip} loadingMessage={loadingMessage} />
   </div>
 );
 

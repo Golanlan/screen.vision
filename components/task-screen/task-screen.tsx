@@ -21,6 +21,9 @@ export const TaskScreen = ({
   onTaskRefreshed,
   onAllTasksCompleted,
   autoCompleteTriggered = 0,
+  isChangeDetectionPaused = false,
+  onPauseChangeDetection,
+  onResumeChangeDetection,
 }: TaskScreenProps) => {
   const [input, setInput] = useState("");
   const [taskAnimationKey, setTaskAnimationKey] = useState(0);
@@ -142,6 +145,13 @@ export const TaskScreen = ({
     }
   }, [autoCompleteTriggered]);
 
+  const getLoadingMessage = () => {
+    if (isAnalyzingScreen) return "Checking if step completed...";
+    if (isLoadingPreviewImage) return "Finding element on screen...";
+    if (isLoading) return "Generating next instruction...";
+    return "Loading...";
+  };
+
   const renderCurrentTask = () => {
     if (isCompletingTask && completingTask) {
       return (
@@ -167,7 +177,11 @@ export const TaskScreen = ({
 
     if (isLoadingTask && (showInitialLoading || hasShownFirstTask.current)) {
       return (
-        <LoadingTaskCard isPip={isPip} skipAnimation={skipSkeletonAnimation} />
+        <LoadingTaskCard 
+          isPip={isPip} 
+          skipAnimation={skipSkeletonAnimation} 
+          loadingMessage={getLoadingMessage()}
+        />
       );
     }
 
@@ -193,6 +207,9 @@ export const TaskScreen = ({
           onStartOver={onStartOver}
           isPip={isPip}
           isCompleting={false}
+          isChangeDetectionPaused={isChangeDetectionPaused}
+          onPauseChangeDetection={onPauseChangeDetection}
+          onResumeChangeDetection={onResumeChangeDetection}
         />
       );
     }

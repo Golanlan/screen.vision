@@ -161,10 +161,18 @@ export function SettingsModal() {
   };
 
   const handleClear = () => {
-    setLocalSettings({ provider: null, model: "" });
+    setLocalSettings({
+      provider: null,
+      model: "",
+      changeDetectionSensitivity: 0.8,
+    });
     setModels([]);
     setConnectionError(null);
-    updateSettings({ provider: null, model: "" });
+    updateSettings({
+      provider: null,
+      model: "",
+      changeDetectionSensitivity: 0.8,
+    });
   };
 
   const handleBackdropClick = (e: React.MouseEvent) => {
@@ -196,6 +204,36 @@ export function SettingsModal() {
           <div className="p-3 rounded-xl text-sm bg-blue-50 text-blue-700">
             Connect to a local model running on your machine. Then, all of your
             data is kept on your computer.
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-gray-700">
+              Change Detection Sensitivity
+            </label>
+            <input
+              type="range"
+              min="0.1"
+              max="5"
+              step="0.1"
+              value={localSettings.changeDetectionSensitivity}
+              onChange={(e) =>
+                setLocalSettings({
+                  ...localSettings,
+                  changeDetectionSensitivity: parseFloat(e.target.value),
+                })
+              }
+              className="w-full"
+            />
+            <div className="flex justify-between text-xs text-gray-500">
+              <span>More sensitive (0.1%)</span>
+              <span className="font-medium text-gray-700">
+                {localSettings.changeDetectionSensitivity}%
+              </span>
+              <span>Less sensitive (5%)</span>
+            </div>
+            <p className="text-xs text-gray-500">
+              How much the screen must change before auto-advancing to next step. Lower = more sensitive to small changes.
+            </p>
           </div>
 
           <div className="space-y-2">

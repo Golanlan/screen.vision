@@ -1,4 +1,4 @@
-import { RefreshCw } from "@geist-ui/icons";
+import { RefreshCw, Pause, Play } from "@geist-ui/icons";
 import { useEffect, useState } from "react";
 import { Button } from "../ui/button";
 import {
@@ -18,6 +18,9 @@ export const TaskCardBase = ({
   isAnalyzingScreen = false,
   footer,
   decreasePaddingButton,
+  isChangeDetectionPaused = false,
+  onPauseChangeDetection,
+  onResumeChangeDetection,
 }: TaskCardBaseProps) => {
   const animationClass = getTaskAnimationClass(taskHistoryLength, animationKey);
   const [showIndicator, setShowIndicator] = useState(false);
@@ -70,15 +73,26 @@ export const TaskCardBase = ({
           >
             {actionButton.label}
           </Button>
-          {showIndicator && (
-            <span
-              className={`text-sm text-foreground/60 ${
-                isFadingOut ? "animate-fade-out" : "animate-fade-in-pulse"
-              }`}
-            >
-              Detecting changes...
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {showIndicator && (
+              <span
+                className={`text-sm text-foreground/60 ${
+                  isFadingOut ? "animate-fade-out" : "animate-fade-in-pulse"
+                }`}
+              >
+                {isChangeDetectionPaused ? "Auto-detect paused" : "Detecting changes..."}
+              </span>
+            )}
+            {(onPauseChangeDetection || onResumeChangeDetection) && (
+              <button
+                onClick={isChangeDetectionPaused ? onResumeChangeDetection : onPauseChangeDetection}
+                className="text-foreground/60 hover:text-foreground transition-colors p-1"
+                title={isChangeDetectionPaused ? "Resume auto-detection" : "Pause auto-detection"}
+              >
+                {isChangeDetectionPaused ? <Play size={16} /> : <Pause size={16} />}
+              </button>
+            )}
+          </div>
         </div>
       )}
       {footer}

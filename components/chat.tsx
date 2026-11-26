@@ -57,10 +57,17 @@ export function Chat() {
     tasks,
     isLoading: isLoadingTask,
     onNextTask,
+    onRefreshTask,
     triggerFirstTask,
+    returnToTask,
     reset: resetTasks,
     goal,
     setGoal,
+    screenshotHistory,
+    downloadScreenshot,
+    templates,
+    saveAsTemplate,
+    loadTemplate,
   } = taskContext;
 
   const hasTriggeredFirstTask = React.useRef(false);
@@ -246,6 +253,66 @@ export function Chat() {
     hasTriggeredFirstTask.current = false;
   }, [trackStartOverClicked, stopSharing, resetTasks]);
 
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyPress = (e: KeyboardEvent) => {
+      // Ignore if typing in input field or textarea
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
+
+      // Only when screen sharing (tasks active)
+      if (!isSharing || !hasSubmittedProblem) return;
+
+      if (e.metaKey || e.ctrlKey) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          onNextTask();
+        } else if (e.key === "r" || e.key === "R") {
+          e.preventDefault();
+          trackTaskRefreshed();
+          onRefreshTask();
+        } else if (e.key === "Backspace") {
+          e.preventDefault();
+          const currentIndex = tasks.length - 1;
+          if (currentIndex > 0) {
+            returnToTask(currentIndex - 1);
+          }
+        } else if (e.key === "s" || e.key === "S") {
+          e.preventDefault();
+          // Download latest screenshot
+          if (screenshotHistory.length > 0) {
+            downloadScreenshot(screenshotHistory.length - 1);
+          }
+        } else if (e.key === "t" || e.key === "T") {
+          e.preventDefault();
+          // Save as template
+          if (tasks.length > 0 && goal) {
+            const name = prompt("Save as template (name):", goal);
+            if (name) {
+              saveAsTemplate(name);
+              alert("Template saved!");
+            }
+          }
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyPress);
+    return () => window.removeEventListener("keydown", handleKeyPress);
+  }, [
+    isSharing,
+    hasSubmittedProblem,
+    onNextTask,
+    onRefreshTask,
+    trackTaskRefreshed,
+    tasks.length,
+    returnToTask,
+  ]);
+
   useEffect(() => {
     const handlePopState = () => {
       if (isSharing) {
@@ -340,6 +407,39 @@ export function Chat() {
                       onSuggestedActionClicked={trackSuggestedActionClicked}
                     />
                   </div>
+
+                  {templates.length > 0 && (
+                    <div className="mt-8 w-full">
+                      <h3 className="text-sm font-medium text-gray-500 mb-3">
+                        Saved Templates
+                      </h3>
+                      <div className="grid gap-2">
+                        {templates.map((template) => (
+                          <button
+                            key={template.id}
+                            onClick={() => {
+                              if (confirm(`Load template: ${template.name}?`)) {
+                                loadTemplate(template.id);
+                                handleSubmit(undefined, template.goal);
+                              }
+                            }}
+                            className="text-left p-3 border border-gray-200 rounded-lg hover:border-gray-300 hover:bg-gray-50 transition-colors"
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex-1 min-w-0">
+                                <div className="font-medium text-sm truncate">
+                                  {template.name}
+                                </div>
+                                <div className="text-xs text-gray-500 mt-1">
+                                  {template.steps.length} steps
+                                </div>
+                              </div>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
             </div>
